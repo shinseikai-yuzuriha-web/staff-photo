@@ -151,6 +151,7 @@ h2{font-size:clamp(22px,3vw,28px);margin:0 0 4px;line-height:1.2}
       <label class="f">部署<select id="bDept"></select></label>
       <label class="f">見出し<input id="bTitle" type="text" placeholder="例：総 務"></label>
       <label class="f">見出しの場所<select id="bLabel"><option value="end">最後のマス</option><option value="start">最初のマス</option><option value="none">入れない</option></select></label>
+      <label class="f">写真の大きさ<select id="bSize"><option value="same">全部署でそろえる</option><option value="auto">部署ごとにできるだけ大きく</option></select></label>
       <label class="f">横に並べる数<select id="bCols"><option value="0">おまかせ</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
       <div class="row">
         <button class="btn p" id="dlPdf">PDFで保存</button>
@@ -400,11 +401,16 @@ async function drawBoard(){
   const lab=$("bLabel").value,items=ps.map((p,i)=>({p,img:imgs[i]}));
   if(lab==="start")items.unshift({label:title});else if(lab==="end")items.push({label:title});
   const X0=140,X1=CW-140,Y0=330,Y1=CH-330,g=34,R=1.56,n=items.length;
-  let best=null;const fixed=+$("bCols").value;
-  for(let cols=fixed||2;cols<=(fixed||6);cols++){const rows=Math.ceil(n/cols);
+  const fixed=+$("bCols").value;
+  const layout=m=>{let best=null;for(let cols=fixed||2;cols<=(fixed||6);cols++){const rows=Math.ceil(m/cols);
     const w=Math.min((X1-X0-(cols-1)*g)/cols,(Y1-Y0-(rows-1)*g)/rows/R,480);
-    if(!best||w>best.w+.5)best={cols,rows,w}}
-  const{cols,rows,w}=best,th=w*R,gy=g+8,totalH=rows*th+(rows-1)*gy,top=Y0+(Y1-Y0-totalH)/2;
+    if(!best||w>best.w+.5)best={cols,rows,w}}return best};
+  let{cols,rows,w}=layout(n);
+  if($("bSize").value==="same"){
+    const extra=lab==="none"?0:1;let big={cols,rows,w};
+    for(const[,list]of depts()){const l=layout(list.length+extra);if(l.w<big.w)big=l}
+    if(big.w<w-.5){w=big.w;if(!fixed)cols=Math.min(big.cols,n);rows=Math.ceil(n/cols)}}
+  const th=w*R,gy=g+8,totalH=rows*th+(rows-1)*gy,top=Y0+(Y1-Y0-totalH)/2;
   items.forEach((it,i)=>{const r=Math.floor(i/cols),inRow=Math.min(cols,n-r*cols),k=i%cols;
     const rowW=inRow*w+(inRow-1)*g,X=(CW-rowW)/2+k*(w+g),Y=top+r*(th+gy);
     if(it.label){x.fillStyle="#fff";x.fillRect(X,Y,w,th);x.strokeStyle="#bdbdbd";x.lineWidth=2;x.strokeRect(X,Y,w,th);
@@ -413,7 +419,7 @@ async function drawBoard(){
       x.fillStyle="#333";x.textAlign="center";x.textBaseline="middle";x.fillText(it.label,X+w/2,Y+th/2)}
     else drawTile(x,X,Y,w,it.img,it.p.name,it.p.role)});
 }
-["bDept","bLabel","bCols"].forEach(i=>$(i).onchange=()=>{if(i==="bDept")$("bTitle").value="";drawBoard()});
+["bDept","bLabel","bCols","bSize"].forEach(i=>$(i).onchange=()=>{if(i==="bDept")$("bTitle").value="";drawBoard()});
 $("bTitle").oninput=()=>{clearTimeout(drawBoard.t);drawBoard.t=setTimeout(drawBoard,250)};
 $("dlPng").onclick=async()=>{await drawBoard();save(($("bDept").value||"board")+"_ボード.jpg",await toBlob($("bcv"),"image/jpeg",.92))};
 $("dlPdf").onclick=async()=>{
